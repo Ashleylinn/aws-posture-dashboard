@@ -67,6 +67,7 @@ ATT&CK technique (if any), and an example finding. -->
 | `iam_user_no_mfa` | IAM users with a console password but no MFA device | High | 2.10 | T1078.004 |
 | `iam_weak_password_policy` | Minimum password length below 14 | Low | 2.8 | T1110 |
 | `iam_weak_password_policy` | Password reuse prevention below 24, or off | Low | 2.9 | T1110.004 |
+| `iam_admin_policy` | Attached managed policies allowing `Action: "*"` on `Resource: "*"` | High | 2.14 | — |
 
 ## Limitations
 
@@ -81,3 +82,11 @@ ATT&CK technique (if any), and an example finding. -->
   `localhost`, so other devices on the network can't reach it. Findings
   describe weaknesses in a real account, so they shouldn't be exposed. The
   dashboard has no login, so it isn't designed to be hosted.
+- `iam_admin_policy` checks managed policies only. **Inline policies**
+  (embedded directly in a user, group or role) aren't scanned.
+- `iam_admin_policy` doesn't evaluate **`NotAction` / `NotResource`**
+  statements. For example, `"NotAction": "iam:*"` with `"Resource": "*"`
+  allows almost everything but isn't flagged. It also matches only an exact
+  `"*"`, so broad wildcards like `"s3:*"` or `"*:*"` aren't flagged, and it
+  doesn't account for conditions or permissions boundaries that may narrow an
+  admin statement.
