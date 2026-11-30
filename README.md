@@ -45,6 +45,19 @@ Tests use [moto](https://github.com/getmoto/moto) to fake AWS in memory, so
 they never touch a real account. `tests/conftest.py` also replaces credentials
 with dummy values and points boto3 away from `~/.aws`, as a safety net.
 
+Where moto can't reproduce a situation, tests use botocore's `Stubber`,
+which replays scripted API responses. It also runs entirely offline. It's used
+for:
+
+- **Pagination** (`iam_user_no_mfa`): moto returns every IAM user on one
+  page, so Stubber provides two pages to prove later pages are scanned.
+- **Permission errors** (`AccessDenied`): checks must raise them, not treat
+  them as "nothing found".
+- **Root access keys** (`iam_root_access_key`): moto always reports
+  `AccountAccessKeysPresent = 0` and can't create root access keys, so the
+  "keys present" case uses Stubber. **This control is verified by tests only:
+  root access keys are never created in the live account to demonstrate it.**
+
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
@@ -68,6 +81,7 @@ ATT&CK technique (if any), and an example finding. -->
 | `iam_weak_password_policy` | Minimum password length below 14 | Low | 2.8 | T1110 |
 | `iam_weak_password_policy` | Password reuse prevention below 24, or off | Low | 2.9 | T1110.004 |
 | `iam_admin_policy` | Attached managed policies allowing `Action: "*"` on `Resource: "*"` | High | 2.14 | — |
+| `iam_root_access_key` | Root user has access keys | Critical | 2.4 | T1078.004 |
 
 ## Limitations
 
