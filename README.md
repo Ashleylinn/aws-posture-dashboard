@@ -181,6 +181,66 @@ ATT&CK technique (if any), and an example finding. -->
 | `iam_admin_policy` | Attached managed policies allowing `Action: "*"` on `Resource: "*"` | High | 2.14 | — |
 | `iam_root_access_key` | Root user has access keys | Critical | 2.4 | T1078.004 |
 
+## Results
+
+The scanner was run four times against a live personal AWS account: once as
+a baseline, once after a fix, once with deliberately planted
+misconfigurations, and once after removing them.
+
+| # | Scan | Critical | High | Low | What it showed |
+|---|------|:--------:|:----:|:---:|----------------|
+| 1 | **Baseline** | 0 | 1 | 2 | High: `AdministratorAccess` attached (CIS 2.14, accepted risk, see below). Low: no account password policy, failing CIS 2.8 (length) and 2.9 (reuse). |
+| 2 | **After fixing the password policy** | 0 | 1 | 0 | Both password policy findings resolved. Only the accepted `AdministratorAccess` finding remains. |
+| 3 | **Planted misconfigurations** | 0 | 3 | 0 | Both planted issues detected: IAM user `test-no-mfa` with a console password and no MFA (CIS 2.10), and custom `*:*` policy `test-full-admin` attached to an empty group (CIS 2.14). Plus the accepted finding. |
+| 4 | **After cleanup** | 0 | 1 | 0 | Planted resources removed. Back to the accepted `AdministratorAccess` finding only. |
+
+**Check status (after cleanup).** The By check tab for scan 4 showed every
+check completed, with no Error status:
+
+| Check | CIS | Status |
+|-------|-----|--------|
+| `iam_root_access_key` | 2.4 | Pass |
+| `iam_user_no_mfa` | 2.10 | Pass |
+| `iam_weak_password_policy` | 2.8, 2.9 | Pass |
+| `iam_admin_policy` | 2.14 | Findings (the accepted `AdministratorAccess` finding) |
+
+Per-check statuses were recorded for this scan only.
+
+**Accepted risk: `AdministratorAccess` (CIS 2.14).** The account needs one
+administrator, so this finding is accepted rather than fixed:
+
+- `alin` is the only identity with admin rights, and it is protected by MFA.
+- CLI access uses `aws login`, which issues short-lived credentials. No
+  long-term access keys exist.
+- The scanner itself never uses admin rights. It runs as the read-only
+  `scanner-role` (SecurityAudit only).
+
+**Not planted: root access keys (CIS 2.4).** Creating root access keys to
+demonstrate the check would create the exact risk the check exists to catch.
+The "keys present" case is verified by automated tests only (see Testing
+Method). In the live after-cleanup scan, the check ran and showed Pass.
+
+### Screenshots
+
+<!-- TODO: Add the five screenshots to docs/screenshots/ using these file
+names. The images below won't display until the files exist. Before adding
+them, crop or blur the account ID shown at the top of the dashboard. -->
+
+**1. Baseline**
+![Scan 1: baseline](docs/screenshots/01-baseline.png)
+
+**2. After fixing the password policy**
+![Scan 2: after fixing the password policy](docs/screenshots/02-password-policy-fixed.png)
+
+**3. Planted misconfigurations detected**
+![Scan 3: planted misconfigurations detected](docs/screenshots/03-planted-detected.png)
+
+**4. After cleanup**
+![Scan 4: after cleanup](docs/screenshots/04-after-cleanup.png)
+
+**5. Check status after cleanup (By check tab)**
+![Scan 4: status of each check in the By check tab](docs/screenshots/05-by-check.png)
+
 ## Limitations
 
 <!-- TODO: Expand as checks are added. -->
