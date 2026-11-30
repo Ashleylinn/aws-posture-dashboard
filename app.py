@@ -15,6 +15,7 @@ import streamlit as st
 
 from checks import CIS_BENCHMARK_VERSION, Finding, Severity
 from checks.runner import CheckResult, CheckStatus, ScanResult, run_all_checks
+from checks.scan_errors import format_error, hint_for
 from checks.session import ScannerProfileMissing, get_session
 
 DEMO_MODE = "Demo data"
@@ -81,6 +82,7 @@ def demo_scan() -> ScanResult:
             (),
             CheckStatus.ERROR,
             error="ClientError: AccessDenied (demo example of how a failed check is shown)",
+            hint="Demo only. A real error shows a hint chosen by the error's type.",
         )
     )
     return ScanResult(
@@ -106,14 +108,18 @@ def run_scan() -> None:
         with st.spinner("Scanning..."):
             st.session_state["scan"] = run_all_checks(session)
     except ScannerProfileMissing as error:
-        st.session_state["scan_error"] = ("The `scanner` profile isn't set up.", str(error))
+        st.session_state["scan_error"] = (
+            "The `scanner` profile isn't set up.",
+            str(error),
+            None,  # the message already contains the setup steps
+        )
     except Exception as error:  # noqa: BLE001 -- shown to the user below
         # Reaching here means the account couldn't even be identified
         # (individual check errors are handled inside run_all_checks).
         st.session_state["scan_error"] = (
             "The scan failed before any check could run.",
-            f"{type(error).__name__}: {error}\n\n"
-            "This usually means the scanner profile's credentials are invalid or expired.",
+            format_error(error),  # complete text, including the cause
+            hint_for(error),      # chosen by error type, not guessed
         )
 
 
@@ -176,7 +182,10 @@ def render_scan(scan: ScanResult, is_demo: bool) -> None:
             # Errored checks open automatically so the message is visible.
             with st.expander(label, expanded=result.status is CheckStatus.ERROR):
                 if result.status is CheckStatus.ERROR:
-                    st.error(f"This check did not complete, so its result is unknown.\n\n{result.error}")
+                    st.error("This check did not complete, so its result is unknown.")
+                    st.code(result.error, language=None, wrap_lines=True)
+                    if result.hint:
+                        st.info(f"**Hint:** {result.hint}")
                 elif result.status is CheckStatus.PASS:
                     st.success("Ran successfully with no findings.")
                 else:
@@ -206,9 +215,12 @@ else:
         run_scan()
 
     if "scan_error" in st.session_state:
-        title, details = st.session_state["scan_error"]
+        title, details, hint = st.session_state["scan_error"]
         st.error(title)
-        st.code(details, language=None)
+        # wrap_lines: long errors wrap instead of running off the screen.
+        st.code(details, language=None, wrap_lines=True)
+        if hint:
+            st.info(f"**Hint:** {hint}")
     elif "scan" in st.session_state:
         render_scan(st.session_state["scan"], is_demo=False)
     else:

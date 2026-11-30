@@ -23,6 +23,7 @@ import boto3
 from checks import iam_admin_policy, iam_root_access_key, iam_user_no_mfa
 from checks import iam_weak_password_policy
 from checks.finding import Finding
+from checks.scan_errors import format_error, hint_for
 
 CheckFunction = Callable[[boto3.Session], list[Finding]]
 
@@ -78,7 +79,8 @@ class CheckResult:
     cis_controls: tuple[str, ...]
     status: CheckStatus
     findings: list[Finding] = field(default_factory=list)
-    error: str | None = None  # set only when status is ERROR
+    error: str | None = None  # full error text; set only when status is ERROR
+    hint: str | None = None   # what to do about it; set only when status is ERROR
 
 
 @dataclass(frozen=True)
@@ -131,7 +133,8 @@ def _run_one(check: RegisteredCheck, session: boto3.Session) -> CheckResult:
             check_id=check.check_id,
             cis_controls=check.cis_controls,
             status=CheckStatus.ERROR,
-            error=f"{type(error).__name__}: {error}",
+            error=format_error(error),
+            hint=hint_for(error),
         )
 
     status = CheckStatus.FINDINGS if findings else CheckStatus.PASS

@@ -8,6 +8,7 @@ from checks.runner import (
     RegisteredCheck,
     run_all_checks,
 )
+from checks.scan_errors import HINT_UNKNOWN
 
 
 def statuses(scan) -> dict[str, CheckStatus]:
@@ -67,6 +68,7 @@ def test_crashing_check_is_error_and_others_still_run(aws):
     assert broken.status is CheckStatus.ERROR
     assert broken.status is not CheckStatus.PASS  # the key fail-closed rule
     assert broken.error == "RuntimeError: simulated failure"
+    assert broken.hint == HINT_UNKNOWN  # unknown cause: no guessed hint
     assert broken.findings == []
     assert scan.errored == [broken]
 

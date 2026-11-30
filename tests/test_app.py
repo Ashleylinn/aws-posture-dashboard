@@ -65,8 +65,34 @@ def test_missing_profile_shows_setup_instructions(app):
     assert not at.exception
     text = all_text(at)
     assert "isn't set up" in text
-    assert "aws configure --profile scanner" in text
+    assert "aws login --profile admin" in text
     assert "Account:" not in text  # no scan results shown
+
+
+def test_missing_package_error_gets_matching_hint_and_full_text(app, monkeypatch):
+    """The real failure that prompted this: MissingDependencyException was
+    shown with a hint about expired credentials. It must get the package
+    hint, and its full message must be shown without being shortened."""
+    import checks.runner
+    from botocore.exceptions import MissingDependencyException
+
+    long_detail = "botocore[crt] is required for the login credential provider. " * 20
+
+    def raise_missing_dependency(session):
+        raise MissingDependencyException(msg=long_detail)
+
+    monkeypatch.setattr(checks.session, "get_session", lambda *a, **k: object())
+    monkeypatch.setattr(checks.runner, "run_all_checks", raise_missing_dependency)
+
+    at = app.run()
+    switch_to_scan_mode(at)
+    at.sidebar.button[0].click().run()
+
+    assert not at.exception
+    text = all_text(at)
+    assert "A Python package is missing" in text
+    assert "invalid or expired" not in text
+    assert any(long_detail.strip() in c.value for c in at.code)  # full, not cut
 
 
 def test_scan_against_moto_shows_account_and_statuses(app, scanner_profile, aws):

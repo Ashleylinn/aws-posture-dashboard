@@ -51,6 +51,71 @@ app.py (Streamlit)  account + scan time, status per check, findings table
 **CIS Amazon Web Services Foundations Benchmark v7.1.0**. Control numbers
 change between versions.
 
+## AWS setup
+
+The scanner uses **no long-term access keys**. You sign in with `aws login`,
+which issues short-lived credentials that refresh automatically. The scanner
+then assumes a separate read-only role.
+
+```
+aws login ──► admin profile (short-lived) ──assumes──► scanner-role (SecurityAudit) ──► scan
+```
+
+1. **Sign in** with AWS CLI 2.32.0 or newer (the version that introduced `aws login`):
+
+   ```bash
+   aws login --profile admin
+   ```
+
+2. **Create `scanner-role`** in IAM. Attach the AWS-managed policy
+   **SecurityAudit** and nothing else. Its trust policy must allow your admin
+   identity to assume it, for example:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [{
+       "Effect": "Allow",
+       "Principal": { "AWS": "arn:aws:iam::111122223333:root" },
+       "Action": "sts:AssumeRole"
+     }]
+   }
+   ```
+
+   `111122223333` is a placeholder; use your own account ID. The `:root`
+   principal means "IAM identities in this account that are also allowed
+   `sts:AssumeRole`". You can narrow it to the ARN of your admin identity.
+
+3. **Add the `scanner` profile** to your AWS config file. It assumes
+   `scanner-role` using `admin` as its source:
+
+   ```ini
+   [profile scanner]
+   role_arn = arn:aws:iam::111122223333:role/scanner-role
+   source_profile = admin
+   region = us-east-1
+   ```
+
+4. **Verify.** The ARN in the output should contain `assumed-role/scanner-role`:
+
+   ```bash
+   aws sts get-caller-identity --profile scanner
+   ```
+
+5. **Python dependencies:** `aws login` credentials need `botocore[crt]`
+   and `awscrt>=0.30.0` (both in `requirements.txt`). Without them, boto3
+   raises `MissingDependencyException`.
+
+**Why this design:** no long-lived secret exists that could leak. The
+scanner's permissions (read-only SecurityAudit) are separate from your admin
+sign-in, and every scan shows up in CloudTrail as `scanner-role`, so scanner
+activity is easy to tell apart from your own.
+
+If a scan fails, the dashboard shows the full error and a hint chosen by the
+error type. For example, an expired sign-in says to run
+`aws login --profile admin` again, and a missing package points to
+`requirements.txt`.
+
 ## Testing Method
 
 <!-- TODO: Describe the moto-based tests for each check. -->
