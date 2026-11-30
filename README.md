@@ -5,7 +5,7 @@ misconfigurations and shows the results in a Streamlit dashboard. Each finding
 is mapped to a CIS AWS Foundations Benchmark control and, where one fits
 cleanly, a MITRE ATT&CK technique.
 
-> **Status:** four IAM checks are implemented. The dashboard shows demo data
+> **Status:** five checks are implemented (four IAM, one S3). The dashboard shows demo data
 > by default and scans a real account only when you choose "Scan AWS" and
 > click "Run scan".
 
@@ -180,12 +180,17 @@ ATT&CK technique (if any), and an example finding. -->
 | `iam_weak_password_policy` | Password reuse prevention below 24, or off | Low | 2.9 | T1110.004 |
 | `iam_admin_policy` | Attached managed policies allowing `Action: "*"` on `Resource: "*"` | High | 2.14 | — |
 | `iam_root_access_key` | Root user has access keys | Critical | 2.4 | T1078.004 |
+| `s3_block_public_access_off` | Buckets where the account and bucket Block Public Access settings combined leave any of the four flags off | High | 3.1.4 | T1530 |
 
 ## Results
 
 The scanner was run four times against a live personal AWS account: once as
 a baseline, once after a fix, once with deliberately planted
 misconfigurations, and once after removing them.
+
+> These scans were run with the four IAM checks, **before**
+> `s3_block_public_access_off` was added. It hasn't been run against the
+> live account yet, so it isn't included in the table below.
 
 | # | Scan | Critical | High | Low | What it showed |
 |---|------|:--------:|:----:|:---:|----------------|
@@ -262,3 +267,7 @@ them, crop or blur the account ID shown at the top of the dashboard. -->
   `"*"`, so broad wildcards like `"s3:*"` or `"*:*"` aren't flagged, and it
   doesn't account for conditions or permissions boundaries that may narrow an
   admin statement.
+- `s3_block_public_access_off` checks the Block Public Access settings only.
+  It doesn't read bucket policies or ACLs, so a flagged bucket isn't
+  necessarily public; it's just missing the safety switch. It also doesn't
+  check S3 Access Points, which have their own Block Public Access settings.

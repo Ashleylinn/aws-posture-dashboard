@@ -15,19 +15,21 @@ def statuses(scan) -> dict[str, CheckStatus]:
     return {result.check_id: result.status for result in scan.results}
 
 
-def test_registry_contains_all_four_checks_once():
+def test_registry_contains_every_check_once():
     ids = [check.check_id for check in REGISTERED_CHECKS]
     assert sorted(ids) == [
         "iam_admin_policy",
         "iam_root_access_key",
         "iam_user_no_mfa",
         "iam_weak_password_policy",
+        "s3_block_public_access_off",
     ]
 
 
-def test_all_four_checks_run_against_moto(aws):
+def test_all_checks_run_against_moto(aws):
     """moto's default account: no users, no password policy, no admin policy
-    attached, no root keys. Only the password policy check should fail."""
+    attached, no root keys, no buckets. Only the password policy check should
+    fail."""
     scan = run_all_checks(aws)
 
     assert scan.account_id == "123456789012"
@@ -37,6 +39,7 @@ def test_all_four_checks_run_against_moto(aws):
         "iam_user_no_mfa": CheckStatus.PASS,
         "iam_weak_password_policy": CheckStatus.FINDINGS,
         "iam_admin_policy": CheckStatus.PASS,
+        "s3_block_public_access_off": CheckStatus.PASS,
     }
     # No password policy fails both 2.8 and 2.9.
     assert sorted(f.cis_control for f in scan.findings) == ["2.8", "2.9"]
@@ -73,6 +76,6 @@ def test_crashing_check_is_error_and_others_still_run(aws):
     assert scan.errored == [broken]
 
     # Every other check still ran and got a real status.
-    assert len(scan.results) == 5
+    assert len(scan.results) == len(REGISTERED_CHECKS) + 1
     assert statuses(scan)["iam_weak_password_policy"] is CheckStatus.FINDINGS
     assert statuses(scan)["iam_root_access_key"] is CheckStatus.PASS

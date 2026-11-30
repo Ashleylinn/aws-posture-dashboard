@@ -21,7 +21,7 @@ from typing import Callable
 import boto3
 
 from checks import iam_admin_policy, iam_root_access_key, iam_user_no_mfa
-from checks import iam_weak_password_policy
+from checks import iam_weak_password_policy, s3_block_public_access_off
 from checks.finding import Finding
 from checks.scan_errors import format_error, hint_for
 
@@ -61,6 +61,11 @@ REGISTERED_CHECKS: tuple[RegisteredCheck, ...] = (
         iam_admin_policy.CHECK_ID,
         (iam_admin_policy.CIS_CONTROL,),
         iam_admin_policy.check_iam_admin_policy,
+    ),
+    RegisteredCheck(
+        s3_block_public_access_off.CHECK_ID,
+        (s3_block_public_access_off.CIS_CONTROL,),
+        s3_block_public_access_off.check_s3_block_public_access_off,
     ),
 )
 
