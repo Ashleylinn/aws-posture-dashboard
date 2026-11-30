@@ -1,0 +1,81 @@
+# AWS Security Posture Dashboard
+
+A read-only scanner that checks an AWS account for common security
+misconfigurations and shows the results in a Streamlit dashboard. Each finding
+is mapped to a CIS AWS Foundations Benchmark control and, where one fits
+cleanly, a MITRE ATT&CK technique.
+
+> **Status:** scaffold only. The dashboard shows demo data; no checks are
+> implemented yet.
+
+## Problem
+
+<!-- TODO: What problem does this solve? Why do cloud misconfigurations
+matter (breach examples, how often they happen)? Who would use this? -->
+
+## Architecture
+
+<!-- TODO: Add a diagram once checks exist. -->
+
+```
+AWS account ──(read-only "scanner" profile, SecurityAudit policy)──► checks/*
+                                                                     │
+                                                            list[Finding]
+                                                                     ▼
+                                                           app.py (Streamlit)
+```
+
+- **`checks/finding.py`**: the shared `Finding` format (check ID, resource
+  ID, region, issue, severity, CIS control, optional ATT&CK technique,
+  remediation).
+- **`checks/session.py`**: builds every boto3 session from the read-only
+  `scanner` profile.
+- **`app.py`**: the dashboard: severity filter, counts, findings table,
+  grouping by check.
+
+**Benchmark version:** all CIS control numbers refer to the
+**CIS Amazon Web Services Foundations Benchmark v7.1.0**. Control numbers
+change between versions.
+
+## Testing Method
+
+<!-- TODO: Describe the moto-based tests for each check. -->
+
+Tests use [moto](https://github.com/getmoto/moto) to fake AWS in memory, so
+they never touch a real account. `tests/conftest.py` also replaces credentials
+with dummy values and points boto3 away from `~/.aws`, as a safety net.
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/pytest
+```
+
+Run the dashboard:
+
+```bash
+.venv/bin/streamlit run app.py
+```
+
+## Findings
+
+<!-- TODO: For each check: what it detects, why it matters, CIS control,
+ATT&CK technique (if any), and an example finding. -->
+
+| Check ID | What it detects | Severity | CIS control | ATT&CK |
+|----------|-----------------|----------|-------------|--------|
+| `iam_user_no_mfa` | IAM users with a console password but no MFA device | High | 2.10 | T1078.004 |
+
+## Limitations
+
+<!-- TODO: Expand as checks are added. -->
+
+- Read-only: the scanner reports issues but never fixes them.
+- Covers only the checks listed above, not the full CIS benchmark.
+- moto emulates AWS behavior and may differ from real AWS in edge cases.
+- ATT&CK mappings are only given where one fits cleanly; some
+  misconfigurations intentionally have none.
+- Local use only: `.streamlit/config.toml` binds the dashboard to
+  `localhost`, so other devices on the network can't reach it. Findings
+  describe weaknesses in a real account, so they shouldn't be exposed. The
+  dashboard has no login, so it isn't designed to be hosted.

@@ -1,0 +1,9 @@
+# Streamlit settings for this project.
+# Streamlit reads this file automatically when you run `streamlit run app.py`
+# from the project root.
+
+[server]
+# Listen only on the loopback interface. By default Streamlit listens on all
+# network interfaces, so anyone on the same Wi-Fi could open the dashboard and
+# see your account's findings. With "localhost", only this machine can reach it.
+address = "localhost"

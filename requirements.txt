@@ -1,0 +1,8 @@
+# --- Runtime ---
+boto3>=1.34        # AWS SDK; the scanner only makes read-only calls
+streamlit>=1.45    # dashboard UI
+pandas>=2.2        # tables for the dashboard
+
+# --- Testing ---
+pytest>=8.0
+moto>=5.0          # moto 5+ provides the single @mock_aws decorator

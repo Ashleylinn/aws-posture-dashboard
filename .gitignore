@@ -1,0 +1,35 @@
+# --- Python build and cache files ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# --- Virtual environments ---
+.venv/
+venv/
+env/
+
+# --- Secrets and environment files ---
+# .env files often hold keys or tokens; never commit them.
+.env
+.env.*
+
+# --- AWS files ---
+# Credentials live in ~/.aws, outside this repo. These patterns are a
+# second line of defense in case a copy ever lands inside the project.
+.aws/
+credentials
+*.pem
+*.key
+
+# --- Test and tool caches ---
+.pytest_cache/
+.coverage
+htmlcov/
+.streamlit/secrets.toml
+
+# --- Editor / OS clutter ---
+.vscode/
+.idea/
+.DS_Store
