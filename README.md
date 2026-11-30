@@ -188,9 +188,9 @@ The scanner was run four times against a live personal AWS account: once as
 a baseline, once after a fix, once with deliberately planted
 misconfigurations, and once after removing them.
 
-> These scans were run with the four IAM checks, **before**
-> `s3_block_public_access_off` was added. It hasn't been run against the
-> live account yet, so it isn't included in the table below.
+> These four scans were run with the four IAM checks, **before**
+> `s3_block_public_access_off` was added. That check was tested live
+> separately; see "S3 live test" below.
 
 | # | Scan | Critical | High | Low | What it showed |
 |---|------|:--------:|:----:|:---:|----------------|
@@ -225,9 +225,24 @@ demonstrate the check would create the exact risk the check exists to catch.
 The "keys present" case is verified by automated tests only (see Testing
 Method). In the live after-cleanup scan, the check ran and showed Pass.
 
+### S3 live test
+
+This test checks `s3_block_public_access_off` (CIS 3.1.4) against the live
+account, including the rule that a bucket is protected if **either** the
+account or the bucket enables each Block Public Access flag.
+
+| Step | Action | Result |
+|------|--------|--------|
+| 1 | Planted bucket `ashley-bpa-test-1130` with bucket-level BPA off | **Flagged High (CIS 3.1.4).** This also showed that account-level BPA was not fully enabled. Otherwise the account setting would have covered the bucket. |
+| 2 | Enabled all four **account-level** BPA settings, without changing the bucket | **Finding cleared:** `s3_block_public_access_off` showed **Pass**. The account level alone protected the bucket, confirming the account-OR-bucket logic live. |
+| 3 | Deleted the test bucket | Test resources removed. |
+
+The fix in step 2 is the better long-term setup: account-level BPA protects
+every bucket, including ones created later.
+
 ### Screenshots
 
-<!-- TODO: Add the five screenshots to docs/screenshots/ using these file
+<!-- TODO: Add the seven screenshots to docs/screenshots/ using these file
 names. The images below won't display until the files exist. Before adding
 them, crop or blur the account ID shown at the top of the dashboard. -->
 
@@ -245,6 +260,12 @@ them, crop or blur the account ID shown at the top of the dashboard. -->
 
 **5. Check status after cleanup (By check tab)**
 ![Scan 4: status of each check in the By check tab](docs/screenshots/05-by-check.png)
+
+**6. S3 test: planted bucket flagged**
+![S3 test: planted bucket flagged for CIS 3.1.4](docs/screenshots/06-s3-planted.png)
+
+**7. S3 test: account-level BPA clears the finding**
+![S3 test: finding cleared after enabling account-level BPA](docs/screenshots/07-s3-account-fix.png)
 
 ## Limitations
 
