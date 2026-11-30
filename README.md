@@ -5,8 +5,9 @@ misconfigurations and shows the results in a Streamlit dashboard. Each finding
 is mapped to a CIS AWS Foundations Benchmark control and, where one fits
 cleanly, a MITRE ATT&CK technique.
 
-> **Status:** scaffold only. The dashboard shows demo data; no checks are
-> implemented yet.
+> **Status:** four IAM checks are implemented. The dashboard shows demo data
+> by default and scans a real account only when you choose "Scan AWS" and
+> click "Run scan".
 
 ## Problem
 
@@ -18,20 +19,33 @@ matter (breach examples, how often they happen)? Who would use this? -->
 <!-- TODO: Add a diagram once checks exist. -->
 
 ```
-AWS account ──(read-only "scanner" profile, SecurityAudit policy)──► checks/*
-                                                                     │
-                                                            list[Finding]
-                                                                     ▼
-                                                           app.py (Streamlit)
+AWS account ──(read-only "scanner" profile, SecurityAudit policy)
+     │
+     ▼
+checks/session.py   get_session(): scanner profile only, no fallback
+     │
+     ▼
+checks/runner.py    run_all_checks(): runs each registered check
+     │                PASS / FINDINGS / ERROR per check
+     ▼
+checks/<check>.py   each returns list[Finding]
+     │
+     ▼
+app.py (Streamlit)  account + scan time, status per check, findings table
 ```
 
 - **`checks/finding.py`**: the shared `Finding` format (check ID, resource
   ID, region, issue, severity, CIS control, optional ATT&CK technique,
   remediation).
 - **`checks/session.py`**: builds every boto3 session from the read-only
-  `scanner` profile.
-- **`app.py`**: the dashboard: severity filter, counts, findings table,
-  grouping by check.
+  `scanner` profile. If the profile is missing, it raises with setup
+  instructions and never falls back to other credentials.
+- **`checks/runner.py`**: runs every registered check. A check that crashes
+  is recorded as **ERROR** with its message, never as PASS, and the
+  remaining checks still run.
+- **`app.py`**: the dashboard. Demo mode is the default. Scan mode runs only
+  on "Run scan", shows the account ID and scan time at the top, lists each
+  check's status with its CIS controls, and shows errors in red.
 
 **Benchmark version:** all CIS control numbers refer to the
 **CIS Amazon Web Services Foundations Benchmark v7.1.0**. Control numbers
@@ -41,9 +55,28 @@ change between versions.
 
 <!-- TODO: Describe the moto-based tests for each check. -->
 
-Tests use [moto](https://github.com/getmoto/moto) to fake AWS in memory, so
-they never touch a real account. `tests/conftest.py` also replaces credentials
-with dummy values and points boto3 away from `~/.aws`, as a safety net.
+Tests use [moto](https://github.com/getmoto/moto) to fake AWS in memory.
+`tests/conftest.py` turns moto on for **every** test and also replaces
+credentials with dummy values and points boto3 away from `~/.aws`. A
+dedicated test confirms that even a test with no fixtures gets moto's fake
+account.
+
+Layers tested:
+
+- **Checks**: one test file per check, covering compliant and non-compliant
+  resources.
+- **Runner** (`test_runner.py`): all four checks run against moto, and a
+  check forced to crash is recorded as ERROR while the others still run.
+- **Session** (`test_session.py`): a missing `scanner` profile raises a clear
+  setup message, even when other credentials are present in the environment.
+- **Dashboard** (`test_app.py`): Streamlit's `AppTest` runs `app.py`
+  without a browser. It checks that demo mode is the default, that switching
+  to scan mode doesn't start a scan, the missing-profile message, and a full
+  scan against moto.
+
+Tests are also checked by **mutation testing**: each key rule (pagination,
+default policy version, boundaries, fail closed, no credential fallback, no
+scan on load) was deliberately broken to confirm a test fails.
 
 Where moto can't reproduce a situation, tests use botocore's `Stubber`,
 which replays scripted API responses. It also runs entirely offline. It's used

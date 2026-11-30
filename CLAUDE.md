@@ -24,6 +24,9 @@ Stack: Python, boto3, Streamlit, pytest + moto.
 4. **Don't run any command that creates or changes AWS resources.** No
    `aws ... create/put/delete/update/attach/modify` commands, no Terraform or
    CloudFormation applies. Tests use moto, which never contacts AWS.
+   `tests/conftest.py` turns moto on for **every** test, so no test can
+   reach AWS even when the code under test is broken. Keep it that way.
+   Never write a test that runs without moto.
 5. **Checks are built one at a time, only when the owner specs them.** Don't
    add security checks that weren't asked for.
 6. **Never commit.** The owner makes all commits.
@@ -31,6 +34,12 @@ Stack: Python, boto3, Streamlit, pytest + moto.
    `server.address = "localhost"` so findings aren't reachable from other
    devices on the network. Don't change it or override it with
    `--server.address`.
+8. **Fail closed, at every level.** A check that can't read something raises
+   rather than reporting it as safe. The runner records a crashed check as
+   ERROR (never PASS) and keeps running the others. The dashboard shows
+   errors in red, never hides them, and never falls back to credentials
+   other than the `scanner` profile.
+9. **Scans run only when the owner clicks "Run scan"**, never on page load.
 
 ## CIS benchmark version
 
@@ -53,7 +62,8 @@ here, and in the README, and re-check every existing control number.
   control emits a separate Finding for each control the resource fails, each
   with its own `cis_control`. Never combine several controls into one Finding.
 - Each check lives in its own module, `checks/<check_id>.py`, with a function
-  named `check_<check_id>`.
+  named `check_<check_id>`. Register every new check in `REGISTERED_CHECKS`
+  in `checks/runner.py`, or the dashboard won't run it.
 - Every check needs a moto-backed test in `tests/` that covers both a
   compliant and a non-compliant resource. Use pagination (paginators) for
   every list API. moto often returns a single page, so prove pagination with

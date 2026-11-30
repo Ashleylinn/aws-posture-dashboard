@@ -1,0 +1,76 @@
+"""Tests for checks/runner.py: running every check and recording its status."""
+
+from datetime import timezone
+
+from checks.runner import (
+    REGISTERED_CHECKS,
+    CheckStatus,
+    RegisteredCheck,
+    run_all_checks,
+)
+
+
+def statuses(scan) -> dict[str, CheckStatus]:
+    return {result.check_id: result.status for result in scan.results}
+
+
+def test_registry_contains_all_four_checks_once():
+    ids = [check.check_id for check in REGISTERED_CHECKS]
+    assert sorted(ids) == [
+        "iam_admin_policy",
+        "iam_root_access_key",
+        "iam_user_no_mfa",
+        "iam_weak_password_policy",
+    ]
+
+
+def test_all_four_checks_run_against_moto(aws):
+    """moto's default account: no users, no password policy, no admin policy
+    attached, no root keys. Only the password policy check should fail."""
+    scan = run_all_checks(aws)
+
+    assert scan.account_id == "123456789012"
+    assert scan.scanned_at.tzinfo == timezone.utc
+    assert statuses(scan) == {
+        "iam_root_access_key": CheckStatus.PASS,
+        "iam_user_no_mfa": CheckStatus.PASS,
+        "iam_weak_password_policy": CheckStatus.FINDINGS,
+        "iam_admin_policy": CheckStatus.PASS,
+    }
+    # No password policy fails both 2.8 and 2.9.
+    assert sorted(f.cis_control for f in scan.findings) == ["2.8", "2.9"]
+    assert scan.errored == []
+
+
+def test_cis_controls_are_attached_to_each_result(aws):
+    controls = {r.check_id: r.cis_controls for r in run_all_checks(aws).results}
+
+    assert controls["iam_weak_password_policy"] == ("2.8", "2.9")
+    assert controls["iam_root_access_key"] == ("2.4",)
+
+
+def test_crashing_check_is_error_and_others_still_run(aws):
+    """The broken check is first, so if it stopped the scan, nothing after
+    it would run."""
+
+    def broken_check(session):
+        raise RuntimeError("simulated failure")
+
+    checks = (
+        RegisteredCheck("broken_check", ("9.9",), broken_check),
+        *REGISTERED_CHECKS,
+    )
+
+    scan = run_all_checks(aws, checks=checks)
+
+    broken = scan.results[0]
+    assert broken.status is CheckStatus.ERROR
+    assert broken.status is not CheckStatus.PASS  # the key fail-closed rule
+    assert broken.error == "RuntimeError: simulated failure"
+    assert broken.findings == []
+    assert scan.errored == [broken]
+
+    # Every other check still ran and got a real status.
+    assert len(scan.results) == 5
+    assert statuses(scan)["iam_weak_password_policy"] is CheckStatus.FINDINGS
+    assert statuses(scan)["iam_root_access_key"] is CheckStatus.PASS

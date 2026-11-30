@@ -1,8 +1,18 @@
 """Shared pytest fixtures.
 
-Goal: tests must never reach real AWS or read real credentials. moto fakes
-AWS in memory, and the fixture below makes sure boto3 can't find your real
-config even if a test forgets to turn moto on.
+Goal: tests must never reach real AWS or read real credentials.
+
+Two layers, both applied to EVERY test automatically:
+1. moto is always on, so every AWS call from any test is answered in memory
+   and never leaves the machine, even if the code under test is buggy.
+2. Credentials are fake and config paths point at an empty temp folder, so
+   boto3 can't find your real ~/.aws.
+
+Why moto is always on: an earlier version only turned moto on for tests
+that asked for it. A deliberately broken version of get_session (used to
+check that the tests catch bugs) then sent one real STS request using the
+dummy credentials, which AWS rejected. Turning moto on for every test makes
+that impossible.
 """
 
 import boto3
@@ -22,6 +32,8 @@ def isolated_aws_env(monkeypatch, tmp_path):
       can't read your real ~/.aws files.
     - AWS_PROFILE is removed so the `scanner` profile is never picked up.
     - A fixed region keeps tests independent of your local config.
+    - moto starts after the environment is set and stops when the test ends,
+      so each test begins with a fresh, empty fake account.
     """
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
@@ -32,10 +44,13 @@ def isolated_aws_env(monkeypatch, tmp_path):
     monkeypatch.setenv("AWS_CONFIG_FILE", str(tmp_path / "no-config"))
     monkeypatch.delenv("AWS_PROFILE", raising=False)
 
+    with mock_aws():
+        yield
+
 
 @pytest.fixture
 def aws(isolated_aws_env):
-    """Start moto's fake AWS and hand the test a boto3 Session that uses it.
+    """A boto3 Session connected to moto's fake AWS.
 
     Check tests should use this:
 
@@ -43,8 +58,26 @@ def aws(isolated_aws_env):
             s3 = aws.client("s3")
             ...  # set up fake resources, then run the check on `aws`
 
-    Depending on `isolated_aws_env` guarantees the fake environment is in
-    place before moto starts.
+    moto itself is already running (isolated_aws_env starts it for every
+    test). This fixture just provides a ready-made session.
     """
-    with mock_aws():
-        yield boto3.Session(region_name=TEST_REGION)
+    return boto3.Session(region_name=TEST_REGION)
+
+
+@pytest.fixture
+def scanner_profile(isolated_aws_env, tmp_path):
+    """Create a fake `scanner` profile in the temp config files.
+
+    isolated_aws_env already pointed boto3 at tmp_path/no-config and
+    tmp_path/no-credentials (which don't exist yet). Writing them here lets
+    get_session() find a `scanner` profile, while still never touching your
+    real ~/.aws. The keys are moto's dummy "testing" values.
+    """
+    (tmp_path / "no-config").write_text(
+        f"[profile scanner]\nregion = {TEST_REGION}\n"
+    )
+    (tmp_path / "no-credentials").write_text(
+        "[scanner]\n"
+        "aws_access_key_id = testing\n"
+        "aws_secret_access_key = testing\n"
+    )
