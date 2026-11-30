@@ -65,6 +65,8 @@ ATT&CK technique (if any), and an example finding. -->
 | Check ID | What it detects | Severity | CIS control | ATT&CK |
 |----------|-----------------|----------|-------------|--------|
 | `iam_user_no_mfa` | IAM users with a console password but no MFA device | High | 2.10 | T1078.004 |
+| `iam_weak_password_policy` | Minimum password length below 14 | Low | 2.8 | T1110 |
+| `iam_weak_password_policy` | Password reuse prevention below 24, or off | Low | 2.9 | T1110.004 |
 
 ## Limitations
 
