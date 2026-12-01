@@ -5,7 +5,7 @@ misconfigurations and shows the results in a Streamlit dashboard. Each finding
 is mapped to a CIS AWS Foundations Benchmark control and, where one fits
 cleanly, a MITRE ATT&CK technique.
 
-> **Status:** five checks are implemented (four IAM, one S3). The dashboard shows demo data
+> **Status:** six checks are implemented (four IAM, one S3, one EC2). The dashboard shows demo data
 > by default and scans a real account only when you choose "Scan AWS" and
 > click "Run scan".
 
@@ -181,6 +181,8 @@ ATT&CK technique (if any), and an example finding. -->
 | `iam_admin_policy` | Attached managed policies allowing `Action: "*"` on `Resource: "*"` | High | 2.14 | — |
 | `iam_root_access_key` | Root user has access keys | Critical | 2.4 | T1078.004 |
 | `s3_block_public_access_off` | Buckets where the account and bucket Block Public Access settings combined leave any of the four flags off | High | 3.1.4 | T1530 |
+| `ec2_sg_open_admin_ports` | Security groups allowing inbound SSH (22) or RDP (3389) from `0.0.0.0/0`, via TCP, UDP or all traffic, in any enabled region | High | 6.3 | T1133 |
+| `ec2_sg_open_admin_ports` | The same, from `::/0` (IPv6) | High | 6.4 | T1133 |
 
 ## Results
 
@@ -292,3 +294,11 @@ them, crop or blur the account ID shown at the top of the dashboard. -->
   It doesn't read bucket policies or ACLs, so a flagged bucket isn't
   necessarily public; it's just missing the safety switch. It also doesn't
   check S3 Access Points, which have their own Block Public Access settings.
+- `ec2_sg_open_admin_ports` flags a group whether or not it's attached to
+  an instance or network interface. CIS flags it either way, so the finding
+  doesn't mean anything is reachable right now.
+- `ec2_sg_open_admin_ports` reads only CIDR ranges in a rule. Rules that
+  use a **managed prefix list** aren't expanded, so a prefix list containing
+  `0.0.0.0/0` isn't flagged.
+- **Network ACLs** (CIS 6.2) aren't checked. A group can be open while a
+  network ACL still blocks the traffic, or the reverse.
