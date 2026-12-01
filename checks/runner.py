@@ -22,7 +22,7 @@ import boto3
 
 from checks import iam_admin_policy, iam_root_access_key, iam_user_no_mfa
 from checks import iam_weak_password_policy, s3_block_public_access_off
-from checks import ec2_sg_open_admin_ports
+from checks import ebs_default_encryption_off, ec2_sg_open_admin_ports
 from checks.finding import Finding
 from checks.scan_errors import format_error, hint_for
 
@@ -73,6 +73,11 @@ REGISTERED_CHECKS: tuple[RegisteredCheck, ...] = (
         (ec2_sg_open_admin_ports.IPV4_CIS_CONTROL,
          ec2_sg_open_admin_ports.IPV6_CIS_CONTROL),
         ec2_sg_open_admin_ports.check_ec2_sg_open_admin_ports,
+    ),
+    RegisteredCheck(
+        ebs_default_encryption_off.CHECK_ID,
+        (ebs_default_encryption_off.CIS_CONTROL,),
+        ebs_default_encryption_off.check_ebs_default_encryption_off,
     ),
 )
 

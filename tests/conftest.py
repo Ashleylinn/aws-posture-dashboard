@@ -81,3 +81,19 @@ def scanner_profile(isolated_aws_env, tmp_path):
         "aws_access_key_id = testing\n"
         "aws_secret_access_key = testing\n"
     )
+
+
+@pytest.fixture
+def two_regions(monkeypatch):
+    """Make regional checks scan only us-east-1 and eu-west-1.
+
+    moto has about 38 regions, and scanning them all in every test is slow.
+    Checks look up regions through checks.regions.enabled_regions, so
+    replacing that one function limits every regional check at once. Tests
+    that need the real region lookup simply don't use this fixture.
+    """
+    from checks import regions
+
+    monkeypatch.setattr(
+        regions, "enabled_regions", lambda session: ["us-east-1", "eu-west-1"]
+    )

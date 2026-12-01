@@ -4,15 +4,14 @@ moto gives every region a default VPC with a default security group that has
 no internet-facing inbound rules, so a fresh account should pass.
 
 Scanning all of moto's regions takes about a second, so most tests limit the
-scan to two regions with the `two_regions` fixture. The first test runs the
-real region lookup across every region.
+scan to two regions with the `two_regions` fixture (in conftest.py). The
+first test runs the real region lookup across every region.
 """
 
 import pytest
 from botocore.stub import Stubber
 
 from checks import Severity
-from checks import ec2_sg_open_admin_ports as module
 from checks.ec2_sg_open_admin_ports import (
     check_ec2_sg_open_admin_ports,
     rule_reaches_admin_port,
@@ -35,14 +34,6 @@ ANY_IPV6 = {"Ipv6Ranges": [{"CidrIpv6": "::/0"}]}
 
 
 # --- Helpers ----------------------------------------------------------------
-
-@pytest.fixture
-def two_regions(monkeypatch):
-    """Scan only us-east-1 and eu-west-1, for speed."""
-    monkeypatch.setattr(
-        module, "_enabled_regions", lambda session: ["us-east-1", "eu-west-1"]
-    )
-
 
 def rule(protocol: str, from_port: int | None, to_port: int | None, **ranges) -> dict:
     """One inbound rule. Ports are left out for protocol -1."""

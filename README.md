@@ -5,7 +5,7 @@ misconfigurations and shows the results in a Streamlit dashboard. Each finding
 is mapped to a CIS AWS Foundations Benchmark control and, where one fits
 cleanly, a MITRE ATT&CK technique.
 
-> **Status:** six checks are implemented (four IAM, one S3, one EC2). The dashboard shows demo data
+> **Status:** seven checks are implemented (four IAM, one S3, two EC2). The dashboard shows demo data
 > by default and scans a real account only when you choose "Scan AWS" and
 > click "Run scan".
 
@@ -183,6 +183,7 @@ ATT&CK technique (if any), and an example finding. -->
 | `s3_block_public_access_off` | Buckets where the account and bucket Block Public Access settings combined leave any of the four flags off | High | 3.1.4 | T1530 |
 | `ec2_sg_open_admin_ports` | Security groups allowing inbound SSH (22) or RDP (3389) from `0.0.0.0/0`, via TCP, UDP or all traffic, in any enabled region | High | 6.3 | T1133 |
 | `ec2_sg_open_admin_ports` | The same, from `::/0` (IPv6) | High | 6.4 | T1133 |
+| `ebs_default_encryption_off` | Enabled regions where EBS encryption by default is off | Medium | 6.1.1 | — |
 
 ## Results
 
@@ -302,3 +303,8 @@ them, crop or blur the account ID shown at the top of the dashboard. -->
   `0.0.0.0/0` isn't flagged.
 - **Network ACLs** (CIS 6.2) aren't checked. A group can be open while a
   network ACL still blocks the traffic, or the reverse.
+- `ebs_default_encryption_off` checks only the per-region setting, which
+  affects **new** volumes. Existing unencrypted volumes aren't checked, and
+  turning the setting on doesn't encrypt them.
+- `ebs_default_encryption_off` doesn't check **which KMS key** is used for
+  default encryption (the AWS-managed key or a customer-managed key).

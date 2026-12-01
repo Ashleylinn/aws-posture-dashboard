@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import boto3
 
+from checks import regions
 from checks.finding import Finding, Severity
 
 CHECK_ID = "ec2_sg_open_admin_ports"
@@ -58,11 +59,6 @@ _CONTROLS = (
     (IPV6_CIS_CONTROL, "Ipv6Ranges", "CidrIpv6", "::/0", IPV6_REMEDIATION),
 )
 
-# Region used only to ask EC2 "which regions are enabled?". Any region can
-# answer. This picks an API endpoint; it has nothing to do with credentials.
-_FALLBACK_REGION = "us-east-1"
-
-
 def check_ec2_sg_open_admin_ports(session: boto3.Session) -> list[Finding]:
     """Return one Finding per security group per failed control (6.3, 6.4).
 
@@ -73,23 +69,12 @@ def check_ec2_sg_open_admin_ports(session: boto3.Session) -> list[Finding]:
     account_id = session.client("sts").get_caller_identity()["Account"]
 
     findings: list[Finding] = []
-    for region in _enabled_regions(session):
+    for region in regions.enabled_regions(session):
         ec2 = session.client("ec2", region_name=region)
         for page in ec2.get_paginator("describe_security_groups").paginate():
             for group in page["SecurityGroups"]:
                 findings.extend(_findings_for_group(group, region, account_id))
     return findings
-
-
-def _enabled_regions(session: boto3.Session) -> list[str]:
-    """Regions enabled for this account.
-
-    DescribeRegions without AllRegions=True returns only enabled regions.
-    Opt-in regions the account hasn't turned on are skipped: nothing can run
-    there, and calls to them would fail.
-    """
-    ec2 = session.client("ec2", region_name=session.region_name or _FALLBACK_REGION)
-    return [region["RegionName"] for region in ec2.describe_regions()["Regions"]]
 
 
 def _findings_for_group(group: dict, region: str, account_id: str) -> list[Finding]:
