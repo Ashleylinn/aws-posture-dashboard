@@ -19,6 +19,17 @@ from checks.ec2_sg_open_admin_ports import (
 )
 
 MOTO_ACCOUNT_ID = "123456789012"
+
+# Written out in full (not imported from the check) so a typo or a swapped
+# remediation in the check makes these tests fail.
+IPV4_REMEDIATION = (
+    "Remove the 0.0.0.0/0 rule for admin ports. Restrict to known IP ranges, "
+    "or use AWS Systems Manager Session Manager instead of open SSH/RDP."
+)
+IPV6_REMEDIATION = (
+    "Remove the ::/0 rule for admin ports. Restrict to known IP ranges, "
+    "or use AWS Systems Manager Session Manager instead of open SSH/RDP."
+)
 ANY_IPV4 = {"IpRanges": [{"CidrIp": "0.0.0.0/0"}]}
 ANY_IPV6 = {"Ipv6Ranges": [{"CidrIpv6": "::/0"}]}
 
@@ -75,7 +86,8 @@ def test_ssh_open_to_ipv4_is_one_finding_for_6_3(aws, two_regions):
     assert finding.region == "us-east-1"
     assert finding.severity is Severity.HIGH
     assert finding.attack_technique == "T1133"
-    assert finding.remediation.startswith("Remove the 0.0.0.0/0 (or ::/0) rule")
+    assert finding.remediation == IPV4_REMEDIATION
+    assert "::/0" not in finding.remediation
     assert "'open-ssh'" in finding.issue
     assert "VPC vpc-" in finding.issue
     assert "0.0.0.0/0" in finding.issue
@@ -88,6 +100,8 @@ def test_rdp_open_to_ipv6_is_one_finding_for_6_4(aws, two_regions):
     [finding] = check_ec2_sg_open_admin_ports(aws)
 
     assert finding.cis_control == "6.4"
+    assert finding.remediation == IPV6_REMEDIATION
+    assert "0.0.0.0/0" not in finding.remediation
     assert "::/0" in finding.issue
     assert "tcp 3389" in finding.issue
 
@@ -99,6 +113,9 @@ def test_ipv4_and_ipv6_open_on_one_group_is_two_findings(aws, two_regions):
 
     assert sorted(f.cis_control for f in findings) == ["6.3", "6.4"]
     assert len({f.resource_id for f in findings}) == 1  # same group
+    # Each finding carries the remediation for its own control.
+    remediation_by_control = {f.cis_control: f.remediation for f in findings}
+    assert remediation_by_control == {"6.3": IPV4_REMEDIATION, "6.4": IPV6_REMEDIATION}
 
 
 def test_full_port_range_includes_ssh(aws, two_regions):

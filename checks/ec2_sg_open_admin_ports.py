@@ -25,9 +25,15 @@ CHECK_ID = "ec2_sg_open_admin_ports"
 IPV4_CIS_CONTROL = "6.3"
 IPV6_CIS_CONTROL = "6.4"
 ATTACK_TECHNIQUE = "T1133"  # External Remote Services
-REMEDIATION = (
-    "Remove the 0.0.0.0/0 (or ::/0) rule for admin ports. Restrict to known IP "
-    "ranges, or use AWS Systems Manager Session Manager instead of open SSH/RDP."
+# Each control gets its own remediation naming only the CIDR it's about, so a
+# 6.4 (IPv6) finding doesn't tell you to remove an IPv4 rule that isn't there.
+IPV4_REMEDIATION = (
+    "Remove the 0.0.0.0/0 rule for admin ports. Restrict to known IP ranges, "
+    "or use AWS Systems Manager Session Manager instead of open SSH/RDP."
+)
+IPV6_REMEDIATION = (
+    "Remove the ::/0 rule for admin ports. Restrict to known IP ranges, "
+    "or use AWS Systems Manager Session Manager instead of open SSH/RDP."
 )
 
 # Remote administration ports. Add to this tuple to extend the check.
@@ -46,10 +52,10 @@ _PROTOCOLS_THAT_COUNT = {
 }
 
 # One entry per CIS control: (control, where the ranges are, the CIDR key
-# inside each range, the "anywhere" CIDR).
+# inside each range, the "anywhere" CIDR, the remediation).
 _CONTROLS = (
-    (IPV4_CIS_CONTROL, "IpRanges", "CidrIp", "0.0.0.0/0"),
-    (IPV6_CIS_CONTROL, "Ipv6Ranges", "CidrIpv6", "::/0"),
+    (IPV4_CIS_CONTROL, "IpRanges", "CidrIp", "0.0.0.0/0", IPV4_REMEDIATION),
+    (IPV6_CIS_CONTROL, "Ipv6Ranges", "CidrIpv6", "::/0", IPV6_REMEDIATION),
 )
 
 # Region used only to ask EC2 "which regions are enabled?". Any region can
@@ -89,7 +95,7 @@ def _enabled_regions(session: boto3.Session) -> list[str]:
 def _findings_for_group(group: dict, region: str, account_id: str) -> list[Finding]:
     """Check one group against each control; one Finding per failed control."""
     findings = []
-    for control, ranges_key, cidr_key, anywhere in _CONTROLS:
+    for control, ranges_key, cidr_key, anywhere, remediation in _CONTROLS:
         open_rules = [
             describe_rule(rule)
             for rule in group["IpPermissions"]
@@ -116,7 +122,7 @@ def _findings_for_group(group: dict, region: str, account_id: str) -> list[Findi
                 ),
                 severity=Severity.HIGH,
                 cis_control=control,
-                remediation=REMEDIATION,
+                remediation=remediation,
                 attack_technique=ATTACK_TECHNIQUE,
             )
         )
