@@ -6,18 +6,62 @@ is mapped to a CIS AWS Foundations Benchmark control and, where one fits
 cleanly, a MITRE ATT&CK technique.
 
 > **Status:** eight checks are implemented (four IAM, one S3, two EC2, one
-> CloudTrail). The dashboard shows demo data
-> by default and scans a real account only when you choose "Scan AWS" and
-> click "Run scan".
+> CloudTrail). The dashboard shows demo data by default and scans a real
+> account only when you choose "Scan AWS" and click "Run scan".
+
+## Highlights
+
+- **8 checks covering 11 CIS v7.1.0 controls** across IAM, S3, EC2, EBS and
+  CloudTrail.
+- **Tested live against a real account:** planted misconfigurations were
+  detected, then cleaned up.
+- **3 real fixes in my own account:** the IAM password policy, account-level
+  S3 Block Public Access, and EBS default encryption in all 17 enabled
+  regions.
+- **Simulated an attacker stopping CloudTrail** (ATT&CK T1562.008) and
+  detected it.
+- **Read-only role with no long-term access keys:** scans run as
+  `scanner-role` (SecurityAudit) using short-lived `aws login` credentials.
+- **142 automated tests** with moto, plus mutation testing.
+
+![Dashboard after the EBS fix: 0 Medium findings and ebs_default_encryption_off showing Pass](docs/screenshots/12-ebs-after.png)
+
+## Quick start
+
+Requires Python 3 (developed on 3.14).
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+```
+
+Run the tests. They use moto, so nothing contacts AWS:
+
+```bash
+.venv/bin/pytest
+```
+
+Start the dashboard. It opens in demo mode, on `localhost` only:
+
+```bash
+.venv/bin/streamlit run app.py
+```
+
+To scan a real account, complete [AWS setup](#aws-setup) first, then choose
+"Scan AWS" in the sidebar and click "Run scan".
 
 ## Problem
 
-<!-- TODO: What problem does this solve? Why do cloud misconfigurations
-matter (breach examples, how often they happen)? Who would use this? -->
+Cloud breaches often come from misconfigurations, such as an open port, a
+public bucket or an unmonitored account, rather than from exotic exploits.
+Small and personal AWS accounts rarely run commercial cloud security posture
+management (CSPM) tools, so these gaps can go unnoticed. This project is a
+read-only, explainable scanner that checks an account against the CIS AWS
+Foundations Benchmark v7.1.0 and maps each finding to MITRE ATT&CK where a
+technique fits. It fails closed: a check that can't read what it needs is
+reported as an error, never as a pass.
 
 ## Architecture
-
-<!-- TODO: Add a diagram once checks exist. -->
 
 ```
 AWS account ──(read-only "scanner" profile, SecurityAudit policy)
@@ -119,8 +163,6 @@ error type. For example, an expired sign-in says to run
 
 ## Testing Method
 
-<!-- TODO: Describe the moto-based tests for each check. -->
-
 Tests use [moto](https://github.com/getmoto/moto) to fake AWS in memory.
 `tests/conftest.py` turns moto on for **every** test and also replaces
 credentials with dummy values and points boto3 away from `~/.aws`. A
@@ -131,7 +173,7 @@ Layers tested:
 
 - **Checks**: one test file per check, covering compliant and non-compliant
   resources.
-- **Runner** (`test_runner.py`): all four checks run against moto, and a
+- **Runner** (`test_runner.py`): all eight checks run against moto, and a
   check forced to crash is recorded as ERROR while the others still run.
 - **Session** (`test_session.py`): a missing `scanner` profile raises a clear
   setup message, even when other credentials are present in the environment.
@@ -157,22 +199,9 @@ for:
   "keys present" case uses Stubber. **This control is verified by tests only:
   root access keys are never created in the live account to demonstrate it.**
 
-```bash
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-.venv/bin/pytest
-```
-
-Run the dashboard:
-
-```bash
-.venv/bin/streamlit run app.py
-```
+To run the tests, see [Quick start](#quick-start).
 
 ## Findings
-
-<!-- TODO: For each check: what it detects, why it matters, CIS control,
-ATT&CK technique (if any), and an example finding. -->
 
 | Check ID | What it detects | Severity | CIS control | ATT&CK |
 |----------|-----------------|----------|-------------|--------|
@@ -303,9 +332,8 @@ just its configuration: a stopped trail still looks correct in its settings.
 
 ### Screenshots
 
-<!-- TODO: Add the screenshots to docs/screenshots/ using these file
-names. The images below won't display until the files exist. Before adding
-them, crop or blur the account ID shown at the top of the dashboard. -->
+<details>
+<summary>All 14 screenshots</summary>
 
 **1. Baseline**
 ![Scan 1: baseline](docs/screenshots/01-baseline.png)
@@ -316,42 +344,42 @@ them, crop or blur the account ID shown at the top of the dashboard. -->
 **3. Planted misconfigurations detected**
 ![Scan 3: planted misconfigurations detected](docs/screenshots/03-planted.png)
 
-**5. Check status after cleanup (By check tab)**
+**4. Check status after cleanup (By check tab)**
 ![Scan 4: status of each check in the By check tab](docs/screenshots/05-by-check.png)
 
-**6. S3 test: planted bucket flagged**
+**5. S3 test: planted bucket flagged**
 ![S3 test: planted bucket flagged for CIS 3.1.4](docs/screenshots/06-s3-planted.png)
 
-**7. S3 test: account-level BPA clears the finding**
+**6. S3 test: account-level BPA clears the finding**
 ![S3 test: finding cleared after enabling account-level BPA](docs/screenshots/07-s3-account-fix.png)
 
-**8. Security group test: planted group flagged**
+**7. Security group test: planted group flagged**
 ![Security group test: two High findings for CIS 6.3 and 6.4, mapped to T1133](docs/screenshots/08-sg-planted.png)
 
-**9. Security group test: By check tab**
+**8. Security group test: By check tab**
 ![Security group test: all six checks completed with no errors](docs/screenshots/09-sg-by-check.png)
 
-**10. EBS test: before, one finding per region**
+**9. EBS test: before, one finding per region**
 ![EBS test: 17 Medium findings for CIS 6.1.1, one per enabled region](docs/screenshots/10-ebs-before.png)
 
-**11. EBS test: before (By check tab)**
+**10. EBS test: before (By check tab)**
 ![EBS test: ebs_default_encryption_off showing Findings in the By check tab](docs/screenshots/11-ebs-before-by-check.png)
 
-**12. EBS test: after enabling default encryption**
+**11. EBS test: after enabling default encryption**
 ![EBS test: 0 Medium findings and ebs_default_encryption_off showing Pass](docs/screenshots/12-ebs-after.png)
 
-**13. CloudTrail test: trail settings in the CloudTrail console**
+**12. CloudTrail test: trail settings in the CloudTrail console**
 ![CloudTrail test: trail default in the console, multi-region, logging, with log file validation enabled](docs/screenshots/13-cloudtrail-console.png)
 
-**14. CloudTrail test: logging stopped and flagged**
+**13. CloudTrail test: logging stopped and flagged**
 ![CloudTrail test: 1 Medium finding for CIS 4.1 naming trail default as not logging](docs/screenshots/14-cloudtrail-stopped.png)
 
-**15. CloudTrail test: logging restarted**
+**14. CloudTrail test: logging restarted**
 ![CloudTrail test: cloudtrail_logging_gaps back to Pass](docs/screenshots/15-cloudtrail-restored.png)
 
-## Limitations
+</details>
 
-<!-- TODO: Expand as checks are added. -->
+## Limitations
 
 - Read-only: the scanner reports issues but never fixes them.
 - Covers only the checks listed above, not the full CIS benchmark.
