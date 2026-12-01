@@ -191,9 +191,10 @@ The scanner was run four times against a live personal AWS account: once as
 a baseline, once after a fix, once with deliberately planted
 misconfigurations, and once after removing them.
 
-> These four scans were run with the four IAM checks, **before**
-> `s3_block_public_access_off` was added. That check was tested live
-> separately; see "S3 live test" below.
+> These four scans were run with the four IAM checks, **before** the S3 and
+> EC2 checks were added. The S3, EC2 security group and EBS checks were each
+> tested live separately; see "S3 live test", "Security group live test" and
+> "EBS live test" below.
 
 | # | Scan | Critical | High | Low | What it showed |
 |---|------|:--------:|:----:|:---:|----------------|
@@ -243,9 +244,46 @@ account or the bucket enables each Block Public Access flag.
 The fix in step 2 is the better long-term setup: account-level BPA protects
 every bucket, including ones created later.
 
+### Security group live test
+
+This test checks `ec2_sg_open_admin_ports` (CIS 6.3 and 6.4), including the
+rule that IPv4 and IPv6 exposure are separate controls with separate
+findings.
+
+| Step | Action | Result |
+|------|--------|--------|
+| 1 | Planted security group `test-open-ssh` in the default VPC (us-east-1), **not attached** to anything, with SSH (22) open to both `0.0.0.0/0` and `::/0` | **2 High findings:** one for CIS 6.3 (IPv4) and one for CIS 6.4 (IPv6), both mapped to ATT&CK T1133 (External Remote Services). The group was flagged even though it was unattached, as CIS requires. |
+| 2 | Checked the By check tab | All six checks completed with no Error status, including the scan of every enabled region. |
+| 3 | Deleted the group | `ec2_sg_open_admin_ports` returned to **Pass**. |
+
+### EBS live test
+
+This test checks `ebs_default_encryption_off` (CIS 6.1.1), which looks at
+the EBS encryption-by-default setting in every enabled region.
+
+| Step | Action | Result |
+|------|--------|--------|
+| 1 | **Before:** scanned the account as it was | **17 Medium findings (CIS 6.1.1)**, one for each of the account's 17 enabled regions. The setting is off by default in every region, so this is what an untouched account looks like. |
+| 2 | **Fix:** enabled EBS encryption by default in all 17 regions with one AWS CLI loop (below), run with the `admin` profile | All 17 regions returned `True`. The scanner couldn't make this change itself: it runs as the read-only `scanner-role`. |
+| 3 | **After:** scanned again | **0 Medium findings.** `ebs_default_encryption_off` showed **Pass**. |
+
+The fix, run once with the `admin` profile. It lists the account's enabled
+regions, turns the setting on in each one, and prints each region with the
+new value:
+
+```bash
+for region in $(aws ec2 describe-regions --query "Regions[].RegionName" --output text --profile admin); do
+  echo -n "$region: "
+  aws ec2 enable-ebs-encryption-by-default --region "$region" --profile admin --query EbsEncryptionByDefault --output text
+done
+```
+
+The setting only affects **new** volumes. Turning it on doesn't encrypt
+volumes that already exist (see Limitations).
+
 ### Screenshots
 
-<!-- TODO: Add the seven screenshots to docs/screenshots/ using these file
+<!-- TODO: Add the screenshots to docs/screenshots/ using these file
 names. The images below won't display until the files exist. Before adding
 them, crop or blur the account ID shown at the top of the dashboard. -->
 
@@ -269,6 +307,21 @@ them, crop or blur the account ID shown at the top of the dashboard. -->
 
 **7. S3 test: account-level BPA clears the finding**
 ![S3 test: finding cleared after enabling account-level BPA](docs/screenshots/07-s3-account-fix.png)
+
+**8. Security group test: planted group flagged**
+![Security group test: two High findings for CIS 6.3 and 6.4, mapped to T1133](docs/screenshots/08-sg-planted.png)
+
+**9. Security group test: By check tab**
+![Security group test: all six checks completed with no errors](docs/screenshots/09-sg-by-check.png)
+
+**10. EBS test: before, one finding per region**
+![EBS test: 17 Medium findings for CIS 6.1.1, one per enabled region](docs/screenshots/10-ebs-before.png)
+
+**11. EBS test: before (By check tab)**
+![EBS test: ebs_default_encryption_off showing Findings in the By check tab](docs/screenshots/11-ebs-before-by-check.png)
+
+**12. EBS test: after enabling default encryption**
+![EBS test: 0 Medium findings and ebs_default_encryption_off showing Pass](docs/screenshots/12-ebs-after.png)
 
 ## Limitations
 
