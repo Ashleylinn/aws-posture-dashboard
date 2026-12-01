@@ -311,13 +311,10 @@ them, crop or blur the account ID shown at the top of the dashboard. -->
 ![Scan 1: baseline](docs/screenshots/01-baseline.png)
 
 **2. After fixing the password policy**
-![Scan 2: after fixing the password policy](docs/screenshots/02-password-policy-fixed.png)
+![Scan 2: after fixing the password policy](docs/screenshots/02-after-password-fix.png)
 
 **3. Planted misconfigurations detected**
-![Scan 3: planted misconfigurations detected](docs/screenshots/03-planted-detected.png)
-
-**4. After cleanup**
-![Scan 4: after cleanup](docs/screenshots/04-after-cleanup.png)
+![Scan 3: planted misconfigurations detected](docs/screenshots/03-planted.png)
 
 **5. Check status after cleanup (By check tab)**
 ![Scan 4: status of each check in the By check tab](docs/screenshots/05-by-check.png)
