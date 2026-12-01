@@ -194,10 +194,11 @@ The scanner was run four times against a live personal AWS account: once as
 a baseline, once after a fix, once with deliberately planted
 misconfigurations, and once after removing them.
 
-> These four scans were run with the four IAM checks, **before** the S3 and
-> EC2 checks were added. The S3, EC2 security group and EBS checks were each
-> tested live separately; see "S3 live test", "Security group live test" and
-> "EBS live test" below.
+> These four scans were run with the four IAM checks, **before** the S3, EC2
+> and CloudTrail checks were added. The S3, EC2 security group, EBS and
+> CloudTrail checks were each tested live separately; see "S3 live test",
+> "Security group live test", "EBS live test" and "CloudTrail live test"
+> below.
 
 | # | Scan | Critical | High | Low | What it showed |
 |---|------|:--------:|:----:|:---:|----------------|
@@ -284,6 +285,22 @@ done
 The setting only affects **new** volumes. Turning it on doesn't encrypt
 volumes that already exist (see Limitations).
 
+### CloudTrail live test
+
+This test checks `cloudtrail_logging_gaps` (CIS 4.1 and 4.2) against the
+account's existing trail, `default`, and simulates an attacker turning
+logging off (ATT&CK T1562.008, Impair Defenses: Disable or Modify Cloud
+Logs).
+
+| Step | Action | Result |
+|------|--------|--------|
+| 1 | **Baseline:** scanned with the existing trail `default` (home region us-west-2, multi-region, logging, log file validation enabled) | `cloudtrail_logging_gaps` showed **Pass**. The trail's settings were confirmed independently in the CloudTrail console. |
+| 2 | **Attacker simulation:** stopped logging on `default` | **Flagged 1 Medium (CIS 4.1).** The issue text named trail `default` as not logging. |
+| 3 | Restarted logging on `default` | `cloudtrail_logging_gaps` returned to **Pass**. |
+
+Step 2 is why the check reads the trail's live status (`GetTrailStatus`), not
+just its configuration: a stopped trail still looks correct in its settings.
+
 ### Screenshots
 
 <!-- TODO: Add the screenshots to docs/screenshots/ using these file
@@ -325,6 +342,15 @@ them, crop or blur the account ID shown at the top of the dashboard. -->
 
 **12. EBS test: after enabling default encryption**
 ![EBS test: 0 Medium findings and ebs_default_encryption_off showing Pass](docs/screenshots/12-ebs-after.png)
+
+**13. CloudTrail test: trail settings in the CloudTrail console**
+![CloudTrail test: trail default in the console, multi-region, logging, with log file validation enabled](docs/screenshots/13-cloudtrail-console.png)
+
+**14. CloudTrail test: logging stopped and flagged**
+![CloudTrail test: 1 Medium finding for CIS 4.1 naming trail default as not logging](docs/screenshots/14-cloudtrail-stopped.png)
+
+**15. CloudTrail test: logging restarted**
+![CloudTrail test: cloudtrail_logging_gaps back to Pass](docs/screenshots/15-cloudtrail-restored.png)
 
 ## Limitations
 
@@ -372,6 +398,10 @@ them, crop or blur the account ID shown at the top of the dashboard. -->
   (such as S3 object reads or Lambda invocations) aren't checked.
 - `cloudtrail_logging_gaps` doesn't check S3 access logging on the trail's
   bucket (CIS 4.4) or KMS encryption of the logs (CIS 4.5).
+- **Seen in the live test, not checked:** the CloudTrail console showed that
+  the account's trail `default` doesn't use SSE-KMS encryption (CIS 4.5).
+  This scanner doesn't check that, so it isn't a finding here. It's a
+  candidate for a future check.
 - `cloudtrail_logging_gaps` treats an advanced event selector as complete if
   it matches management events with no `readOnly` field. Other narrowing
   fields, such as excluding an `eventSource`, aren't evaluated. Classic
