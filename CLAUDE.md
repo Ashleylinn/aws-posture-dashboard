@@ -40,6 +40,15 @@ Stack: Python, boto3, Streamlit, pytest + moto.
    errors in red, never hides them, and never falls back to credentials
    other than the `scanner` profile.
 9. **Scans run only when the owner clicks "Run scan"**, never on page load.
+10. **Probe and exploratory scripts get the same isolation as the tests.**
+    Prefer writing an experiment as a pytest test, because `tests/conftest.py`
+    isolates every test automatically. A standalone script must, before it
+    imports boto3: set dummy credentials (`"testing"`), point
+    `AWS_CONFIG_FILE` and `AWS_SHARED_CREDENTIALS_FILE` at paths that don't
+    exist, and unset `AWS_PROFILE`. It must make every AWS call inside
+    `mock_aws()`. Dummy credentials alone are **not** enough: unless those
+    two paths are overridden, botocore still opens and parses `~/.aws/config`
+    and `~/.aws/credentials` when it builds a client.
 
 ## CIS benchmark version
 

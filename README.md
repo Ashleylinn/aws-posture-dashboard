@@ -5,7 +5,8 @@ misconfigurations and shows the results in a Streamlit dashboard. Each finding
 is mapped to a CIS AWS Foundations Benchmark control and, where one fits
 cleanly, a MITRE ATT&CK technique.
 
-> **Status:** seven checks are implemented (four IAM, one S3, two EC2). The dashboard shows demo data
+> **Status:** eight checks are implemented (four IAM, one S3, two EC2, one
+> CloudTrail). The dashboard shows demo data
 > by default and scans a real account only when you choose "Scan AWS" and
 > click "Run scan".
 
@@ -184,6 +185,8 @@ ATT&CK technique (if any), and an example finding. -->
 | `ec2_sg_open_admin_ports` | Security groups allowing inbound SSH (22) or RDP (3389) from `0.0.0.0/0`, via TCP, UDP or all traffic, in any enabled region | High | 6.3 | T1133 |
 | `ec2_sg_open_admin_ports` | The same, from `::/0` (IPv6) | High | 6.4 | T1133 |
 | `ebs_default_encryption_off` | Enabled regions where EBS encryption by default is off | Medium | 6.1.1 | — |
+| `cloudtrail_logging_gaps` | No trail that is multi-region, logging, and recording all read and write management events (one account-level finding) | Medium | 4.1 | T1562.008 |
+| `cloudtrail_logging_gaps` | Trails without log file validation (one finding per trail) | Low | 4.2 | T1070 |
 
 ## Results
 
@@ -361,3 +364,18 @@ them, crop or blur the account ID shown at the top of the dashboard. -->
   turning the setting on doesn't encrypt them.
 - `ebs_default_encryption_off` doesn't check **which KMS key** is used for
   default encryption (the AWS-managed key or a customer-managed key).
+- `cloudtrail_logging_gaps` and **Event history**: an account with no trail
+  still has the last 90 days of management events in CloudTrail Event
+  history. That's why a 4.1 finding says "no durable multi-region trail",
+  not "no logging at all". Event history can't be kept longer than 90 days.
+- `cloudtrail_logging_gaps` checks **management events** only. Data events
+  (such as S3 object reads or Lambda invocations) aren't checked.
+- `cloudtrail_logging_gaps` doesn't check S3 access logging on the trail's
+  bucket (CIS 4.4) or KMS encryption of the logs (CIS 4.5).
+- `cloudtrail_logging_gaps` treats an advanced event selector as complete if
+  it matches management events with no `readOnly` field. Other narrowing
+  fields, such as excluding an `eventSource`, aren't evaluated. Classic
+  selectors' `ExcludeManagementEventSources` isn't evaluated either.
+- **Organization trails** aren't handled as a special case. A trail created
+  in an AWS Organizations management account may look different, or be
+  unreadable, from a member account.
